@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aplikasi Rekap Nilai Murid SMK - Teknik Konstruksi Bangunan</title>
+    <!-- Menggunakan Tailwind CSS agar tampilan rapi, bersih, dan modern -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Menggunakan Library SheetJS untuk membaca dan membuat file Excel (.xlsx) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Font Inter yang jelas dan mudah dibaca -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            color: #1e293b;
+        }
+
+        /* Menghilangkan panah atas/bawah pada kolom angka agar lebih bersih */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+
+        /* Pengaturan khusus saat tombol CETAK ditekan */
+        @media print {
+            body {
+                background-color: white !important;
+                color: black !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            /* Sembunyikan semua tombol, kotak input tambah, dan petunjuk saat dicetak */
+            .no-print {
+                display: none !important;
+            }
+            /* Tampilkan area cetak khusus (kop surat dan tanda tangan) */
+            .print-only {
+                display: block !important;
+            }
+            .print-container {
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                max-width: 100% !important;
+            }
+            table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+                font-size: 12pt !important;
+            }
+            th, td {
+                border: 1px solid #000 !important;
+                padding: 6px 8px !important;
+            }
+            /* Pastikan warna merah tetap tercetak untuk nilai di bawah KKM */
+            .di-bawah-kkm {
+                background-color: #fee2e2 !important;
+                color: #b91c1c !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            /* Ubah input menjadi seperti teks biasa saat dicetak */
+            input, select {
+                border: none !important;
+                background: transparent !important;
+                appearance: none !important;
+                padding: 0 !important;
+                font-size: inherit !important;
+                font-weight: inherit !important;
+                color: black !important;
+            }
+        }
+
+        .print-only {
+            display: none;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 min-h-screen">
+
+    <div class="max-w-7xl mx-auto bg-white rounded-2xl shadow-lg p-6 md:p-8 print-container">
+        
+        <!-- Bagian Judul Atas -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center border-b-2 border-slate-200 pb-5 mb-6">
+            <div>
+                <h1 class="text-2xl md:text-3xl font-bold text-blue-900">
+                    REKAP NILAI MURID SMK
+                </h1>
+                <p class="text-lg text-slate-600 mt-1">
+                    Program Keahlian: <span class="font-semibold text-slate-800">Teknik Konstruksi Bangunan</span>
+                </p>
+            </div>
+            
+            <!-- Status Simpan Otomatis -->
+            <div class="mt-3 md:mt-0 flex items-center gap-2 bg-emerald-50 text-emerald-700 px-4 py-2 rounded-full border border-emerald-200 text-sm font-medium no-print">
+                <span class="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="statusSimpan">Data tersimpan otomatis</span>
+            </div>
+        </div>
+
+        <!-- 1. Formulir Identitas -->
+        <div class="bg-slate-50 rounded-xl p-5 md:p-6 border border-slate-200 mb-6">
+            <h2 class="text-xl font-bold text-slate-800 mb-4 no-print">Identitas Mata Pelajaran & Guru</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5">
+                <div>
+                    <label class="block text-base font-semibold text-slate-700 mb-1">Nama Guru Pengampu</label>
+                    <input type="text" id="namaGuru" placeholder="Contoh: Budi Santoso, S.Pd."
+                        class="w-full p-3 text-lg border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                </div>
+                <div>
+                    <label class="block text-base font-semibold text-slate-700 mb-1">Mata Pelajaran</label>
+                    <input type="text" id="mataPelajaran" placeholder="Contoh: Gambar Teknik Bangunan"
+                        class="w-full p-3 text-lg border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                </div>
+                <div>
+                    <label class="block text-base font-semibold text-slate-700 mb-1">Kompetensi Keahlian</label>
+                    <input type="text" id="kompetensi" value="Teknik Konstruksi Bangunan"
+                        class="w-full p-3 text-lg border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                </div>
+                <div>
+                    <label class="block text-base font-semibold text-slate-700 mb-1">Kelas</label>
+                    <input type="text" id="kelas" placeholder="Contoh: X TKB 1"
+                        class="w-full p-3 text-lg border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-base font-semibold text-slate-700 mb-1">Semester</label>
+                        <select id="semester" class="w-full p-3 text-lg border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                            <option value="Ganjil">Ganjil</option>
+                            <option value="Genap">Genap</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-base font-semibold text-slate-700 mb-1">Tahun Ajaran</label>
+                        <input type="text" id="tahunAjaran" placeholder="2026/2027"
+                            class="w-full p-3 text-lg border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-base font-semibold text-red-700 mb-1">Batas Nilai KKM</label>
+                    <input type="number" id="nilaiKKM" value="75" min="0" max="100"
+                        class="w-full p-3 text-lg font-bold text-red-700 border-2 border-red-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:outline-none bg-red-50">
+                </div>
+            </div>
+            <!-- Kota & Tanggal untuk Tanda Tangan Cetak -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 pt-4 border-t border-slate-200 no-print">
+                <div>
+                    <label class="block text-base font-semibold text-slate-700 mb-1">Kota Tempat Mengajar (untuk tanda tangan cetak)</label>
+                    <input type="text" id="kotaCetak" value="Surabaya" placeholder="Contoh: Surabaya"
+                        class="w-full p-3 text-lg border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                </div>
+                <div>
+                    <label class="block text-base font-semibold text-slate-700 mb-1">NIP Guru (opsional, untuk cetak)</label>
+                    <input type="text" id="nipGuru" placeholder="Contoh: 19800101 200501 1 001"
+                        class="w-full p-3 text-lg border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                </div>
+            </div>
+        </div>
+
+        <!-- Baris Tombol Aksi Utama (Disembunyikan saat dicetak) -->
+        <div class="bg-blue-50 rounded-xl p-5 border border-blue-200 mb-6 no-print">
+            <div class="flex flex-wrap gap-3 items-center justify-between">
+                <!-- Kiri: Tambah Murid & Tambah Tugas -->
+                <div class="flex flex-wrap gap-3 items-center">
+                    <button onclick="bukaModalMurid()" class="bg-blue-700 hover:bg-blue-800 text-white font-semibold py-3 px-5 rounded-xl text-lg shadow transition flex items-center gap-2">
+                        <span>➕</span> Tambah Murid
+                    </button>
+                    <button onclick="tambahTugas()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-3 px-5 rounded-xl text-lg shadow transition flex items-center gap-2">
+                        <span>📝</span> Tambah Tugas
+                    </button>
+                </div>
+
+                <!-- Kanan: Impor, Contoh Excel, Unduh, Cetak -->
+                <div class="flex flex-wrap gap-3 items-center">
+                    <!-- Input file disembunyikan, dipicu oleh tombol Impor -->
+                    <input type="file" id="inputExcel" accept=".xlsx, .xls, .csv" class="hidden" onchange="imporDariExcel(event)">
+                    
+                    <button onclick="document.getElementById('inputExcel').click()" class="bg-amber-600 hover:bg-amber-700 text-white font-semibold py-3 px-5 rounded-xl text-lg shadow transition flex items-center gap-2">
+                        <span>📂</span> Impor Murid dari Excel
+                    </button>
+                    <button onclick="unduhContohExcel()" class="bg-white hover:bg-amber-50 text-amber-800 border-2 border-amber-400 font-semibold py-3 px-4 rounded-xl text-base transition">
+                        Unduh Contoh Excel
+                    </button>
+                    <button onclick="unduhRekapExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 px-5 rounded-xl text-lg shadow transition flex items-center gap-2">
+                        <span>📥</span> Unduh Rekap Excel
+                    </button>
+                    <button onclick="window.print()" class="bg-slate-800 hover:bg-slate-900 text-white font-semibold py-3 px-5 rounded-xl text-lg shadow transition flex items-center gap-2">
+                        <span>🖨️</span> Cetak Rekap
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ringkasan Cepat (Tampil di layar saja) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6 no-print">
+            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 flex items-center justify-between">
+                <span class="text-lg font-medium text-slate-600">Jumlah Murid</span>
+                <span id="infoJumlahMurid" class="text-2xl font-bold text-blue-800">0</span>
+            </div>
+            <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 flex items-center justify-between">
+                <span class="text-lg font-medium text-slate-600">Rata-rata Kelas</span>
+                <span id="infoRataKelas" class="text-2xl font-bold text-emerald-700">0</span>
+            </div>
+            <div class="bg-red-50 p-4 rounded-xl border border-red-200 flex items-center justify-between">
+                <span class="text-lg font-medium text-red-700">Di Bawah KKM</span>
+                <span id="infoDiBawahKKM" class="text-2xl font-bold text-red-700">0</span>
+            </div>
+        </div>
+
+        <!-- 2. Tabel Rekap Nilai -->
+        <div class="w-full overflow-hidden rounded-xl border border-slate-300 shadow-sm">
+            <table class="w-full table-fixed text-left border-collapse text-xs" id="tabelNilai" style="font-size:clamp(9px, 0.75vw, 12px);">
+                <thead id="kepalaTabel" class="bg-blue-900 text-white">
+                    <!-- Dibuat otomatis oleh JavaScript -->
+                </thead>
+                <tbody id="badanTabel" class="divide-y divide-slate-200 bg-white">
+                    <!-- Dibuat otomatis oleh JavaScript -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pesan jika belum ada murid -->
+        <div id="pesanKosong" class="text-center py-12 text-slate-500 hidden no-print">
+            <p class="text-xl font-medium">Belum ada data murid.</p>
+            <p class="text-base mt-2">Silakan klik tombol <b>"Tambah Murid"</b> atau <b>"Impor Murid dari Excel"</b> di atas.</p>
+        </div>
+
+        <!-- Tombol Hapus Semua Data (Di bagian bawah, kecil dan aman) -->
+        <div class="mt-6 flex justify-end no-print">
+            <button onclick="bukaModalHapusSemua()" class="text-red-600 hover:text-red-800 hover:bg-red-50 px-4 py-2 rounded-lg text-base font-medium transition">
+                🗑️ Bersihkan Semua Data
+            </button>
+        </div>
+
+        <!-- Area Tanda Tangan (Hanya muncul saat dicetak) -->
+        <div class="print-only mt-12">
+            <div class="flex justify-end">
+                <div class="text-center w-72">
+                    <p id="cetakTanggalTempat" class="text-base mb-1">Surabaya, 30 Desember 2026</p>
+                    <p class="text-base font-medium mb-20">Guru Mata Pelajaran,</p>
+                    <p id="cetakNamaGuru" class="text-base font-bold underline">_________________________</p>
+                    <p id="cetakNipGuru" class="text-sm mt-1"></p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Jendela (Modal) untuk Tambah Murid -->
+    <div id="modalMurid" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <h3 class="text-2xl font-bold text-slate-800 mb-4">Tambah Murid Baru</h3>
+            <label class="block text-base font-semibold text-slate-700 mb-2">Nama Lengkap Murid</label>
+            <input type="text" id="inputNamaMuridBaru" placeholder="Contoh: Ahmad Dani"
+                class="w-full p-3 text-lg border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none mb-6">
+            <div class="flex justify-end gap-3">
+                <button onclick="tutupModalMurid()" class="px-5 py-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold text-lg">
+                    Batal
+                </button>
+                <button onclick="simpanMuridBaru()" class="px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-lg">
+                    Simpan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Jendela (Modal) Konfirmasi Hapus Semua -->
+    <div id="modalHapusSemua" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <h3 class="text-2xl font-bold text-red-700 mb-3">Bersihkan Semua Data?</h3>
+            <p class="text-lg text-slate-600 mb-6">
+                Semua nama murid dan nilai yang sudah Bapak/Ibu masukkan akan dihapus. Apakah Bapak/Ibu yakin?
+            </p>
+            <div class="flex justify-end gap-3">
+                <button onclick="tutupModalHapusSemua()" class="px-5 py-3 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold text-lg">
+                    Batal
+                </button>
+                <button onclick="prosesHapusSemua()" class="px-5 py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-lg">
+                    Ya, Hapus Semua
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kotak Pemberitahuan Singkat (Toast) -->
+    <div id="kotakPesan" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-slate-800 text-white px-6 py-3 rounded-xl shadow-xl text-lg font-medium hidden z-50 no-print">
+        Pesan
+    </div>
+
+    <script>
+        // Kunci penyimpanan di browser
+        const KUNCI_SIMPAN = 'rekap_nilai_smk_tkb_v1';
+
+        // Data awal (contoh) jika guru baru pertama kali membuka aplikasi
+        let dataAplikasi = {
+            identitas: {
+                namaGuru: '',
+                mataPelajaran: 'Gambar Teknik Bangunan',
+                kompetensi: 'Teknik Konstruksi Bangunan',
+                kelas: 'X TKB 1',
+                semester: 'Ganjil',
+                tahunAjaran: '2026/2027',
+                nilaiKKM: 75,
+                kotaCetak: 'Surabaya',
+                nipGuru: ''
+            },
+            tugas: ['Tugas 1', 'Tugas 2', 'Tugas 3'],
+            murid: [
+                { id: 1, nama: 'Ahmad Fauzi', nilai: [80, 85, 90] },
+                { id: 2, nama: 'Bima Sakti', nilai: [70, 65, 72] },
+                { id: 3, nama: 'Citra Lestari', nilai: [88, 92, 85] }
+            ]
+        };
+
+        // Fungsi saat halaman pertama kali dibuka
+        window.onload = function() {
+            muatDataDariBrowser();
+            isiFormulirIdentitas();
+            pasangPendengarIdentitas();
+            gambarTabel();
+            perbaruiTandaTanganCetak();
+        };
+
+        // Menampilkan pemberitahuan singkat tanpa pop-up mengganggu
+        function tampilkanPesan(teks) {
+            const kotak = document.getElementById('kotakPesan');
+            kotak.textContent = teks;
+            kotak.classList.remove('hidden');
+            setTimeout(() => {
+                kotak.classList.add('hidden');
+            }, 3000);
+        }
+
+        // Memuat data dari penyimpanan browser (localStorage)
+        function muatDataDariBrowser() {
+            try {
+                const tersimpan = localStorage.getItem(KUNCI_SIMPAN);
+                if (tersimpan) {
+                    dataAplikasi = JSON.parse(tersimpan);
+                }
+            } catch (e) {
+                console.error('Gagal memuat data:', e);
+            }
+        }
+
+        // Menyimpan data otomatis ke penyimpanan browser
+        function simpanDataKeBrowser() {
+            try {
+                localStorage.setItem(KUNCI_SIMPAN, JSON.stringify(dataAplikasi));
+                const status = document.getElementById('statusSimpan');
+                status.textContent = 'Tersimpan otomatis';
+                perbaruiTandaTanganCetak();
+            } catch (e) {
+                console.error('Gagal menyimpan data:', e);
+            }
+        }
+
+        // Mengisi kotak formulir identitas dengan data yang tersimpan
+        function isiFormulirIdentitas() {
+            const id = dataAplikasi.identitas;
+            document.getElementById('namaGuru').value = id.namaGuru || '';
+            document.getElementById('mataPelajaran').value = id.mataPelajaran || '';
+            document.getElementById('kompetensi').value = id.kompetensi || 'Teknik Konstruksi Bangunan';
+            document.getElementById('kelas').value = id.kelas || '';
+            document.getElementById('semester').value = id.semester || 'Ganjil';
+            document.getElementById('tahunAjaran').value = id.tahunAjaran || '';
+            document.getElementById('nilaiKKM').value = id.nilaiKKM !== undefined ? id.nilaiKKM : 75;
+            document.getElementById('kotaCetak').value = id.kotaCetak || 'Surabaya';
+            document.getElementById('nipGuru').value = id.nipGuru || '';
+        }
+
+        // Menyimpan otomatis setiap kali Bapak/Ibu mengetik di formulir identitas
+        function pasangPendengarIdentitas() {
+            const daftarInput = [
+                'namaGuru', 'mataPelajaran', 'kompetensi', 
+                'kelas', 'semester', 'tahunAjaran', 'nilaiKKM', 'kotaCetak', 'nipGuru'
+            ];
+
+            daftarInput.forEach(idElemen => {
+                const el = document.getElementById(idElemen);
+                el.addEventListener('input', () => {
+                    if (idElemen === 'nilaiKKM') {
+                        dataAplikasi.identitas.nilaiKKM = parseFloat(el.value) || 0;
+                        gambarTabel(); // Perbarui warna merah secara langsung
+                    } else {
+                        dataAplikasi.identitas[idElemen] = el.value;
+                    }
+                    simpanDataKeBrowser();
+                });
+            });
+        }
+
+        // Memperbarui teks nama, NIP, tempat, dan tanggal di area tanda tangan cetak
+        function perbaruiTandaTanganCetak() {
+            const id = dataAplikasi.identitas;
+            const bulanIndo = [
+                'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+                'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+            ];
+            const sekarang = new Date();
+            const tanggalTeks = `${sekarang.getDate()} ${bulanIndo[sekarang.getMonth()]} ${sekarang.getFullYear()}`;
+            
+            document.getElementById('cetakTanggalTempat').textContent = `${id.kotaCetak || 'Tempat'}, ${tanggalTeks}`;
+            document.getElementById('cetakNamaGuru').textContent = id.namaGuru ? id.namaGuru : '_________________________';
+            document.getElementById('cetakNipGuru').textContent = id.nipGuru ? `NIP. ${id.nipGuru}` : '';
+        }
+
+        // Menghitung rata-rata nilai seorang murid
+        function hitungRataRata(daftarNilai) {
+            let total = 0;
+            let jumlahTerisi = 0;
+            daftarNilai.forEach(n => {
+                if (n !== '' && n !== null && n !== undefined && !isNaN(n)) {
+                    total += parseFloat(n);
+                    jumlahTerisi++;
+                }
+            });
+            if (jumlahTerisi === 0) return null;
+            return total / jumlahTerisi;
+        }
+
+        // Menggambar ulang seluruh tabel murid dan tugas
+        function gambarTabel() {
+            const kepala = document.getElementById('kepalaTabel');
+            const badan = document.getElementById('badanTabel');
+            const pesanKosong = document.getElementById('pesanKosong');
+            const kkm = parseFloat(dataAplikasi.identitas.nilaiKKM) || 0;
+
+            // 1. Buat Bagian Kepala Tabel (Header)
+            let htmlKepala = `<tr>`;
+            htmlKepala += `<th style="width:4%" class="p-1 text-center border-r border-blue-800">No</th>`;
+            htmlKepala += `<th style="width:22%" class="p-1 border-r border-blue-800">Nama Siswa</th>`;
+
+            dataAplikasi.tugas.forEach((namaTugas, idxTugas) => {
+                htmlKepala += `
+                    <th class="p-1 text-center border-r border-blue-800">
+                        <div class="flex flex-col items-center gap-1">
+                            <input type="text" value="${namaTugas}" 
+                                onchange="ubahNamaTugas(${idxTugas}, this.value)"
+                                class="w-full min-w-0 text-center font-semibold bg-blue-800 text-white placeholder-blue-300 rounded px-1 py-1 focus:outline-none focus:ring-2 focus:ring-white text-[10px]"
+                                title="Klik untuk mengubah nama tugas">
+                            <button onclick="hapusTugas(${idxTugas})" 
+                                class="text-xs text-red-200 hover:text-white hover:bg-red-600 px-2 py-0.5 rounded no-print transition">
+                                Hapus
+                            </button>
+                        </div>
+                    </th>
+                `;
+            });
+
+            htmlKepala += `<th style="width:8%" class="p-1 text-center bg-blue-950 border-r border-blue-800">Nilai Akhir</th>`;
+            htmlKepala += `<th style="width:12%" class="p-1 text-center bg-blue-950 border-r border-blue-800">Status</th>`;
+            htmlKepala += `<th style="width:7%" class="p-1 text-center no-print">Aksi</th>`;
+            htmlKepala += `</tr>`;
+            kepala.innerHTML = htmlKepala;
+
+            // 2. Buat Bagian Isi Tabel (Baris Murid)
+            if (dataAplikasi.murid.length === 0) {
+                badan.innerHTML = '';
+                pesanKosong.classList.remove('hidden');
+                perbaruiRingkasan(0, 0, 0);
+                return;
+            } else {
+                pesanKosong.classList.add('hidden');
+            }
+
+            let htmlBadan = '';
+            let totalRataKelas = 0;
+            let jumlahMuridDinilai = 0;
+            let jumlahDiBawahKKM = 0;
+
+            dataAplikasi.murid.forEach((murid, idxMurid) => {
+                // Pastikan panjang array nilai sama dengan jumlah tugas
+                while (murid.nilai.length < dataAplikasi.tugas.length) {
+                    murid.nilai.push('');
+                }
+
+                const rataRata = hitungRataRata(murid.nilai);
+                const nilaiAkhirTeks = rataRata !== null ? rataRata.toFixed(1) : '-';
+                const diBawahKKM = rataRata !== null && rataRata < kkm;
+
+                if (rataRata !== null) {
+                    totalRataKelas += rataRata;
+                    jumlahMuridDinilai++;
+                    if (diBawahKKM) jumlahDiBawahKKM++;
+                }
+
+                htmlBadan += `<tr class="hover:bg-slate-50 transition">`;
+                htmlBadan += `<td class="p-1 text-center font-medium text-slate-600 border-r border-slate-200">${idxMurid + 1}</td>`;
+                htmlBadan += `
+                    <td class="p-2 md:p-3 border-r border-slate-200">
+                        <input type="text" value="${murid.nama}" 
+                            onchange="ubahNamaMurid(${idxMurid}, this.value)"
+                            class="w-full min-w-0 p-1 font-medium text-slate-800 bg-transparent hover:bg-white focus:bg-white border border-transparent focus:border-blue-400 rounded focus:outline-none text-[11px]">
+                    </td>
+                `;
+
+                dataAplikasi.tugas.forEach((_, idxTugas) => {
+                    const val = murid.nilai[idxTugas] !== undefined ? murid.nilai[idxTugas] : '';
+                    htmlBadan += `
+                        <td class="p-2 text-center border-r border-slate-200">
+                            <input type="number" min="0" max="100" value="${val}" placeholder="-"
+                                oninput="ubahNilai(${idxMurid}, ${idxTugas}, this.value)"
+                                class="w-full min-w-0 max-w-full text-center p-1 text-xs font-semibold border border-slate-300 rounded focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                        </td>
+                    `;
+                });
+
+                // Kolom Nilai Akhir dengan pewarnaan merah otomatis jika di bawah KKM
+                const kelasWarnaAkhir = diBawahKKM 
+                    ? 'di-bawah-kkm bg-red-100 text-red-700 font-extrabold' 
+                    : 'bg-slate-50 text-slate-900 font-bold';
+
+                htmlBadan += `
+                    <td id="nilaiAkhir-${idxMurid}" class="p-3 text-center text-xl border-r border-slate-200 ${kelasWarnaAkhir}">
+                        ${nilaiAkhirTeks}
+                    </td>
+                `;
+
+                const statusTuntas = rataRata !== null && rataRata >= kkm;
+                htmlBadan += `
+                    <td id="statusSiswa-${idxMurid}" class="p-1 text-center border-r border-slate-200 font-bold ${statusTuntas ? 'text-emerald-700 bg-emerald-50' : 'text-red-700 bg-red-50'}">
+                        ${statusTuntas ? 'Tuntas' : 'Belum Tuntas'}
+                    </td>
+                `;
+
+                htmlBadan += `
+                    <td class="p-1 text-center no-print">
+                        <button onclick="hapusMurid(${idxMurid})" 
+                            class="bg-red-100 hover:bg-red-200 text-red-700 px-1 py-1 rounded text-[10px] font-semibold transition"
+                            title="Hapus murid ini">
+                            Hapus
+                        </button>
+                    </td>
+                `;
+                htmlBadan += `</tr>`;
+            });
+
+            badan.innerHTML = htmlBadan;
+
+            // Hitung rata-rata seluruh kelas
+            const rataKelas = jumlahMuridDinilai > 0 ? (totalRataKelas / jumlahMuridDinilai).toFixed(1) : '0';
+            perbaruiRingkasan(dataAplikasi.murid.length, rataKelas, jumlahDiBawahKKM);
+        }
+
+        // Memperbarui angka ringkasan di atas tabel
+        function perbaruiRingkasan(jumlahMurid, rataKelas, diBawahKKM) {
+            document.getElementById('infoJumlahMurid').textContent = jumlahMurid;
+            document.getElementById('infoRataKelas').textContent = rataKelas;
+            document.getElementById('infoDiBawahKKM').textContent = diBawahKKM;
+        }
+
+        // Mengubah nilai tugas & langsung menghitung ulang nilai akhir tanpa mengganggu ketikan
+        function ubahNilai(idxMurid, idxTugas, nilaiBaru) {
+            const angka = nilaiBaru === '' ? '' : Math.max(0, Math.min(100, parseFloat(nilaiBaru)));
+            dataAplikasi.murid[idxMurid].nilai[idxTugas] = angka;
+            simpanDataKeBrowser();
+
+            // Perbarui langsung sel Nilai Akhir baris tersebut
+            const kkm = parseFloat(dataAplikasi.identitas.nilaiKKM) || 0;
+            const rataRata = hitungRataRata(dataAplikasi.murid[idxMurid].nilai);
+            const selAkhir = document.getElementById(`nilaiAkhir-${idxMurid}`);
+            
+            if (selAkhir) {
+                selAkhir.textContent = rataRata !== null ? rataRata.toFixed(1) : '-';
+                if (rataRata !== null && rataRata < kkm) {
+                    selAkhir.className = 'p-3 text-center text-xl border-r border-slate-200 di-bawah-kkm bg-red-100 text-red-700 font-extrabold';
+                } else {
+                    selAkhir.className = 'p-3 text-center text-xl border-r border-slate-200 bg-slate-50 text-slate-900 font-bold';
+                }
+            }
+
+            // Perbarui status ketuntasan siswa secara langsung
+            const selStatus = document.getElementById(`statusSiswa-${idxMurid}`);
+            if (selStatus) {
+                const tuntas = rataRata !== null && rataRata >= kkm;
+                selStatus.textContent = tuntas ? 'Tuntas' : 'Belum Tuntas';
+                selStatus.className = `p-1 text-center border-r border-slate-200 font-bold ${tuntas ? 'text-emerald-700 bg-emerald-50' : 'text-red-700 bg-red-50'}`;
+            }
+
+            // Perbarui ringkasan atas
+            let totalRataKelas = 0;
+            let jumlahDinilai = 0;
+            let jumlahBawahKKM = 0;
+            dataAplikasi.murid.forEach(m => {
+                const r = hitungRataRata(m.nilai);
+                if (r !== null) {
+                    totalRataKelas += r;
+                    jumlahDinilai++;
+                    if (r < kkm) jumlahBawahKKM++;
+                }
+            });
+            const rataKelas = jumlahDinilai > 0 ? (totalRataKelas / jumlahDinilai).toFixed(1) : '0';
+            perbaruiRingkasan(dataAplikasi.murid.length, rataKelas, jumlahBawahKKM);
+        }
+
+        function ubahNamaMurid(idxMurid, namaBaru) {
+            dataAplikasi.murid[idxMurid].nama = namaBaru;
+            simpanDataKeBrowser();
+        }
+
+        function ubahNamaTugas(idxTugas, namaBaru) {
+            dataAplikasi.tugas[idxTugas] = namaBaru.trim() || `Tugas ${idxTugas + 1}`;
+            simpanDataKeBrowser();
+        }
+
+        // Menambah kolom tugas baru
+        function tambahTugas() {
+            const nomorBaru = dataAplikasi.tugas.length + 1;
+            dataAplikasi.tugas.push(`Tugas ${nomorBaru}`);
+            dataAplikasi.murid.forEach(m => m.nilai.push(''));
+            simpanDataKeBrowser();
+            gambarTabel();
+            tampilkanPesan(`Kolom "Tugas ${nomorBaru}" berhasil ditambahkan.`);
+        }
+
+        // Menghapus kolom tugas
+        function hapusTugas(idxTugas) {
+            if (dataAplikasi.tugas.length <= 1) {
+                tampilkanPesan('Minimal harus ada 1 kolom tugas.');
+                return;
+            }
+            const nama = dataAplikasi.tugas[idxTugas];
+            dataAplikasi.tugas.splice(idxTugas, 1);
+            dataAplikasi.murid.forEach(m => m.nilai.splice(idxTugas, 1));
+            simpanDataKeBrowser();
+            gambarTabel();
+            tampilkanPesan(`"${nama}" telah dihapus.`);
+        }
+
+        // Menghapus 1 baris murid
+        function hapusMurid(idxMurid) {
+            const nama = dataAplikasi.murid[idxMurid].nama;
+            dataAplikasi.murid.splice(idxMurid, 1);
+            simpanDataKeBrowser();
+            gambarTabel();
+            tampilkanPesan(`Data murid "${nama}" telah dihapus.`);
+        }
+
+        // Kontrol Modal Tambah Murid
+        function bukaModalMurid() {
+            document.getElementById('modalMurid').classList.remove('hidden');
+            document.getElementById('modalMurid').classList.add('flex');
+            const input = document.getElementById('inputNamaMuridBaru');
+            input.value = '';
+            input.focus();
+        }
+
+        function tutupModalMurid() {
+            document.getElementById('modalMurid').classList.add('hidden');
+            document.getElementById('modalMurid').classList.remove('flex');
+        }
+
+        function simpanMuridBaru() {
+            const nama = document.getElementById('inputNamaMuridBaru').value.trim();
+            if (!nama) {
+                tampilkanPesan('Nama murid tidak boleh kosong.');
+                return;
+            }
+            const nilaiKosong = dataAplikasi.tugas.map(() => '');
+            dataAplikasi.murid.push({
+                id: Date.now(),
+                nama: nama,
+                nilai: nilaiKosong
+            });
+            simpanDataKeBrowser();
+            gambarTabel();
+            tutupModalMurid();
+            tampilkanPesan(`Murid "${nama}" berhasil ditambahkan.`);
+        }
+
+        // Memungkinkan tekan tombol Enter di kotak tambah murid
+        document.getElementById('inputNamaMuridBaru').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                simpanMuridBaru();
+            }
+        });
+
+        // Kontrol Modal Hapus Semua Data
+        function bukaModalHapusSemua() {
+            document.getElementById('modalHapusSemua').classList.remove('hidden');
+            document.getElementById('modalHapusSemua').classList.add('flex');
+        }
+
+        function tutupModalHapusSemua() {
+            document.getElementById('modalHapusSemua').classList.add('hidden');
+            document.getElementById('modalHapusSemua').classList.remove('flex');
+        }
+
+        function prosesHapusSemua() {
+            dataAplikasi.murid = [];
+            dataAplikasi.tugas = ['Tugas 1', 'Tugas 2'];
+            simpanDataKeBrowser();
+            gambarTabel();
+            tutupModalHapusSemua();
+            tampilkanPesan('Semua data murid berhasil dibersihkan.');
+        }
+
+        // 7. Unduh Rekap Nilai ke File Excel (.xlsx)
+        function unduhRekapExcel() {
+            if (dataAplikasi.murid.length === 0) {
+                tampilkanPesan('Belum ada data murid untuk diunduh.');
+                return;
+            }
+
+            const id = dataAplikasi.identitas;
+            const dataBaris = [
+                ['REKAP NILAI MURID SMK'],
+                ['Kompetensi Keahlian', id.kompetensi || ''],
+                ['Mata Pelajaran', id.mataPelajaran || ''],
+                ['Kelas', id.kelas || ''],
+                ['Semester / Tahun Ajaran', `${id.semester || ''} / ${id.tahunAjaran || ''}`],
+                ['Guru Pengampu', id.namaGuru || ''],
+                ['Batas KKM', id.nilaiKKM],
+                [] // Baris kosong
+            ];
+
+            // Judul Kolom Tabel
+            const headerTabel = ['No', 'Nama Siswa', ...dataAplikasi.tugas, 'Nilai Akhir', 'Status Penilaian'];
+            dataBaris.push(headerTabel);
+
+            // Isi Data Murid
+            const kkm = parseFloat(id.nilaiKKM) || 0;
+            dataAplikasi.murid.forEach((m, i) => {
+                const rata = hitungRataRata(m.nilai);
+                const nilaiAkhir = rata !== null ? Number(rata.toFixed(1)) : '';
+                let keterangan = '';
+                if (rata !== null) {
+                    keterangan = rata < kkm ? 'Belum Tuntas' : 'Tuntas';
+                }
+                const baris = [
+                    i + 1,
+                    m.nama,
+                    ...m.nilai.map(n => n === '' ? '' : Number(n)),
+                    nilaiAkhir,
+                    keterangan
+                ];
+                dataBaris.push(baris);
+            });
+
+            const worksheet = XLSX.utils.aoa_to_sheet(dataBaris);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Rekap Nilai');
+
+            const namaFile = `Rekap_Nilai_${(id.kelas || 'SMK').replace(/\s+/g, '_')}.xlsx`;
+            XLSX.writeFile(workbook, namaFile);
+            tampilkanPesan('File Excel rekap nilai berhasil diunduh.');
+        }
+
+        // Unduh Contoh Format Excel untuk Impor Murid beserta Nilai Tugas
+        function unduhContohExcel() {
+            const daftarTugas = dataAplikasi.tugas.length > 0 ? dataAplikasi.tugas : ['Tugas 1', 'Tugas 2', 'Tugas 3'];
+            const nilaiContoh = [
+                [80, 85, 90],
+                [75, 80, 78],
+                [88, 92, 85],
+                [70, 68, 72]
+            ];
+            const namaContoh = ['Andi Pratama', 'Budi Hartono', 'Cahya Ningrum', 'Dedi Setiawan'];
+
+            const dataContoh = [
+                ['Nama Murid', ...daftarTugas],
+                ...namaContoh.map((nama, idx) => [
+                    nama,
+                    ...daftarTugas.map((_, tIdx) => nilaiContoh[idx][tIdx % nilaiContoh[idx].length])
+                ])
+            ];
+
+            const worksheet = XLSX.utils.aoa_to_sheet(dataContoh);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Daftar Murid');
+            XLSX.writeFile(workbook, 'Contoh_Format_Daftar_Murid_dan_Nilai.xlsx');
+            tampilkanPesan('Contoh file Excel (nama & nilai tugas) berhasil diunduh.');
+        }
+
+        // 8. Impor Data Murid beserta Nilai Tugas dari File Excel (.xlsx, .xls, .csv)
+        function imporDariExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const lembarPertama = workbook.Sheets[workbook.SheetNames[0]];
+                    const barisData = XLSX.utils.sheet_to_json(lembarPertama, { header: 1 });
+
+                    if (!barisData || barisData.length === 0) {
+                        tampilkanPesan('File Excel kosong.');
+                        return;
+                    }
+
+                    let barisMulai = 0;
+                    let indeksKolomNama = 0;
+                    let adaHeader = false;
+                    let daftarHeaderTugas = [];
+
+                    // Periksa baris pertama apakah merupakan baris header (judul kolom)
+                    const barisPertama = barisData[0] || [];
+                    const teksKolom0 = String(barisPertama[0] || '').trim().toLowerCase();
+                    const teksKolom1 = String(barisPertama[1] || '').trim().toLowerCase();
+
+                    if (
+                        teksKolom0.includes('nama') ||
+                        teksKolom0 === 'no' ||
+                        teksKolom0 === 'nomor' ||
+                        teksKolom1.includes('nama')
+                    ) {
+                        adaHeader = true;
+                        barisMulai = 1;
+
+                        // Tentukan indeks kolom nama (kolom 0, atau kolom 1 jika kolom 0 berisi "no"/"nomor")
+                        if (teksKolom0 === 'no' || teksKolom0 === 'nomor') {
+                            indeksKolomNama = 1;
+                        } else if (teksKolom0.includes('nama')) {
+                            indeksKolomNama = 0;
+                        } else if (teksKolom1.includes('nama')) {
+                            indeksKolomNama = 1;
+                        }
+
+                        // Ambil nama-nama kolom tugas setelah kolom nama (abaikan "Nilai Akhir" atau "Keterangan")
+                        for (let c = indeksKolomNama + 1; c < barisPertama.length; c++) {
+                            const judul = String(barisPertama[c] || '').trim();
+                            const judulKecil = judul.toLowerCase();
+                            if (
+                                judulKecil.includes('nilai akhir') ||
+                                judulKecil === 'rata-rata' ||
+                                judulKecil === 'rata rata' ||
+                                judulKecil.includes('keterangan') ||
+                                judulKecil === 'predikat'
+                            ) {
+                                break;
+                            }
+                            if (judul !== '') {
+                                daftarHeaderTugas.push(judul);
+                            }
+                        }
+
+                        // Perbarui/sesuaikan kolom tugas jika ditemukan header tugas pada file Excel
+                        if (daftarHeaderTugas.length > 0) {
+                            const hanyaLabelDefault = dataAplikasi.tugas.every((t, i) => t === `Tugas ${i + 1}`);
+                            if (hanyaLabelDefault || daftarHeaderTugas.length > dataAplikasi.tugas.length) {
+                                daftarHeaderTugas.forEach((namaTugasBaru, i) => {
+                                    if (i < dataAplikasi.tugas.length) {
+                                        if (hanyaLabelDefault) {
+                                            dataAplikasi.tugas[i] = namaTugasBaru;
+                                        }
+                                    } else {
+                                        dataAplikasi.tugas.push(namaTugasBaru);
+                                    }
+                                });
+                            }
+                        }
+                    }
+
+                    let jumlahBerhasil = 0;
+                    let jumlahNilaiTerimpor = 0;
+
+                    for (let index = barisMulai; index < barisData.length; index++) {
+                        const baris = barisData[index];
+                        if (!baris || baris.length === 0) continue;
+
+                        let colNama = indeksKolomNama;
+                        let calonNama = String(baris[colNama] ?? '').trim();
+
+                        // Jika tanpa header dan kolom 0 berupa angka nomor urut, ambil kolom 1 sebagai nama
+                        if (!adaHeader && !isNaN(calonNama) && calonNama !== '' && baris[1] !== undefined) {
+                            colNama = 1;
+                            calonNama = String(baris[1] ?? '').trim();
+                        }
+
+                        if (calonNama === '') continue;
+
+                        // Baca nilai tugas dari kolom-kolom setelah nama murid
+                        const jumlahKolomNilaiMaks = adaHeader && daftarHeaderTugas.length > 0
+                            ? daftarHeaderTugas.length
+                            : Math.max(dataAplikasi.tugas.length, baris.length - (colNama + 1));
+
+                        // Jika file tanpa header memiliki lebih banyak kolom nilai, tambahkan kolom tugas otomatis
+                        while (dataAplikasi.tugas.length < jumlahKolomNilaiMaks) {
+                            dataAplikasi.tugas.push(`Tugas ${dataAplikasi.tugas.length + 1}`);
+                        }
+
+                        const nilaiMurid = dataAplikasi.tugas.map((_, tIdx) => {
+                            if (adaHeader && daftarHeaderTugas.length > 0 && tIdx >= daftarHeaderTugas.length) {
+                                return '';
+                            }
+                            const sel = baris[colNama + 1 + tIdx];
+                            if (sel === undefined || sel === null || String(sel).trim() === '') {
+                                return '';
+                            }
+                            const angka = parseFloat(String(sel).replace(',', '.'));
+                            if (isNaN(angka)) {
+                                return '';
+                            }
+                            jumlahNilaiTerimpor++;
+                            return Math.max(0, Math.min(100, angka));
+                        });
+
+                        dataAplikasi.murid.push({
+                            id: Date.now() + index,
+                            nama: calonNama,
+                            nilai: nilaiMurid
+                        });
+                        jumlahBerhasil++;
+                    }
+
+                    // Pastikan panjang array nilai seluruh murid sesuai jumlah tugas
+                    dataAplikasi.murid.forEach(m => {
+                        while (m.nilai.length < dataAplikasi.tugas.length) {
+                            m.nilai.push('');
+                        }
+                    });
+
+                    if (jumlahBerhasil > 0) {
+                        simpanDataKeBrowser();
+                        gambarTabel();
+                        tampilkanPesan(`Berhasil mengimpor ${jumlahBerhasil} murid dan ${jumlahNilaiTerimpor} nilai tugas dari Excel.`);
+                    } else {
+                        tampilkanPesan('Tidak ada nama murid yang ditemukan di dalam file.');
+                    }
+                } catch (err) {
+                    console.error(err);
+                    tampilkanPesan('Maaf, file Excel tidak bisa dibaca. Gunakan file .xlsx atau .csv.');
+                } finally {
+                    // Kosongkan input agar file yang sama bisa dipilih ulang jika perlu
+                    event.target.value = '';
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+    </script>
+</body>
+</html>
